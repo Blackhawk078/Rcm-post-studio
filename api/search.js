@@ -1,73 +1,86 @@
-import { GoogleGenAI } from "@google/genai";
-
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
   const { topic } = req.body || {};
-  if (!topic || !topic.trim()) {
-    return res.status(400).json({ error: "Missing topic" });
+  if (!topic || !String(topic).trim()) {
+    return res.status(400).json({ error: "Topic is required" });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({ error: "GEMINI_API_KEY is missing in Vercel." });
+    return res.status(500).json({ error: "GEMINI_API_KEY is missing in Vercel Environment Variables." });
   }
 
-  try {
-    const ai = new GoogleGenAI({ apiKey });
+  const prompt = `
+You are a US Healthcare Revenue Cycle Management (RCM), Prior Authorization (PA), and Medical Coding researcher.
+Search the live web for the latest, verified 2026-2027 facts, exact dollar amounts, percentages, CPT/HCPCS codes, CMS rule numbers, and effective dates for: "${topic}".
 
-    const prompt = `
-You are a US Healthcare Revenue Cycle Management (RCM), Prior Authorization (PA), and Medical Coding expert.
-Generate a detailed, specific, publication-ready 2026-2027 infographic breakdown for: "${topic.trim()}"
-
-Return ONLY a valid JSON object (no markdown fences, no extra text) with this exact structure:
+Return ONLY valid JSON (no markdown, no backticks, no explanation) matching this exact structure:
 {
-  "badge": "SHORT RULE/UPDATE BADGE",
-  "title": "SHORT TITLE (max 14 chars)",
-  "subtitle": "Clear subtitle for the post",
-  "stat1Val": "Key number/date 1",
-  "stat1Lbl": "LABEL 1",
-  "stat2Val": "Key number/date 2",
-  "stat2Lbl": "LABEL 2",
-  "tagline": "One punchy summary line.",
+  "badge": "SHORT CMS RULE OR YEAR BADGE",
+  "title": "MAX 16 CHAR TITLE",
+  "subtitle": "Concise descriptive subtitle",
+  "stat1Val": "Exact key number (e.g. $1,776 or 24 Hrs)",
+  "stat1Lbl": "SHORT STAT 1 LABEL",
+  "stat2Val": "Second exact number (e.g. $292 or 72 Hrs)",
+  "stat2Lbl": "SHORT STAT 2 LABEL",
+  "tagline": "One crisp summary sentence with the core takeaway",
   "midHeading": "KEY CHANGES FOR PROVIDERS & PLANS",
-  "card1Title": "Card 1 Title",
-  "card1Desc": "Specific factual detail with dates/codes (max 95 chars).",
-  "card2Title": "Card 2 Title",
-  "card2Desc": "Specific factual detail with dates/codes (max 95 chars).",
-  "card3Title": "Card 3 Title",
-  "card3Desc": "Specific factual detail with dates/codes (max 95 chars).",
+  "card1Title": "Short title 1",
+  "card1Desc": "Specific factual detail with exact numbers/codes",
+  "card2Title": "Short title 2",
+  "card2Desc": "Specific factual detail with exact numbers/codes",
+  "card3Title": "Short title 3",
+  "card3Desc": "Specific factual detail with exact numbers/codes",
   "tlHeading": "TIMELINES & MILESTONES",
   "tl1Lbl": "PHASE 1",
-  "tl1Val": "Date/Time",
-  "tl1End": "Short milestone outcome",
+  "tl1Val": "Exact date 1",
+  "tl1End": "Short milestone description",
   "tl2Lbl": "PHASE 2",
-  "tl2Val": "Date/Time",
-  "tl2End": "Short milestone outcome",
-  "chk1": "Action item 1",
-  "chk2": "Action item 2",
-  "chk3": "Action item 3",
-  "impact": "One concise sentence on practice/revenue impact.",
+  "tl2Val": "Exact date 2",
+  "tl2End": "Short milestone description",
+  "chk1": "Specific action item 1 for practices",
+  "chk2": "Specific action item 2 for practices",
+  "chk3": "Specific action item 3 for practices",
+  "impact": "One clear sentence on revenue cycle, billing, or compliance impact",
   "hashtags": "#HealthcareRCM #MedicalBilling #PriorAuthorization #MedawakeLLC"
-}
-`;
+}`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt
-    });
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }]
+        })
+      }
+    );
 
-    const rawText = (response.text || "").trim();
-    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      return res.status(502).json({ error: "Invalid JSON returned.", raw: rawText });
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        error: data?.error?.message || `Gemini API error ${response.status}`
+      });
     }
 
-    const posterData = JSON.parse(jsonMatch[0]);
-    return res.status(200).json({ data: posterData });
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const cleaned = rawText.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+
+    if (start === -1 || end === -1) {
+      return res.status(502).json({ error: "Model did not return valid JSON." });
+    }
+
+    const parsed = JSON.parse(cleaned.slice(start, end + 1));
+    return res.status(200).json({ data: parsed });
   } catch (err) {
-    return res.status(500).json({ error: err.message || "Generation failed." });
+    return res.status(500).json({ error: err.message || "Server error" });
   }
 }
