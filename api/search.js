@@ -13,7 +13,6 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "SERPAPI_KEY is missing in Vercel Environment Variables." });
   }
 
-  // Cuts only on whole words so nothing ends mid-word
   const trimText = (str, max) => {
     const clean = String(str || "").replace(/\s+/g, " ").trim();
     if (!clean) return "";
@@ -39,6 +38,20 @@ export default async function handler(req, res) {
 
     const results = searchData.organic_results || [];
     const r = (i) => results[i] || { title: "", snippet: "", link: "" };
+    const allText = results.map((x) => `${x.title || ""} ${x.snippet || ""}`).join(" ");
+
+    // Extract real dollar figures / percentages / years from the search text
+    const moneyMatches = [...new Set(allText.match(/\$[\d,]+(?:\.\d{1,2})?/g) || [])];
+    const pctMatches = [...new Set(allText.match(/\d+(?:\.\d+)?%/g) || [])];
+    const yearMatch = allText.match(/\b202[6-9]\b/)?.[0] || "2027";
+    const cmsRuleMatch = allText.match(/CMS-\d{4}-[A-Z0-9]+/i)?.[0]?.toUpperCase();
+
+    const stat1Val = moneyMatches[0] || pctMatches[0] || `CY ${yearMatch}`;
+    const stat1Lbl = moneyMatches[0] ? "KEY RATE / AMOUNT" : pctMatches[0] ? "KEY PERCENTAGE" : "POLICY YEAR";
+
+    const stat2Val = moneyMatches[1] || pctMatches[1] || "Jan 1, " + yearMatch;
+    const stat2Lbl = moneyMatches[1] ? "UPDATED FIGURE" : pctMatches[1] ? "CHANGE / RATE" : "EFFECTIVE TARGET";
+
     const topAnswer =
       searchData.answer_box?.answer ||
       searchData.answer_box?.snippet ||
@@ -47,39 +60,45 @@ export default async function handler(req, res) {
       "";
 
     const getHost = (link) => {
-      try { return new URL(link).hostname.replace(/^www\./, ""); }
-      catch { return "Google"; }
+      try { return new URL(link).hostname.replace(/^www\./, "").toUpperCase(); }
+      catch { return "CMS.GOV"; }
     };
 
     const posterData = {
-      badge: "LIVE GOOGLE SEARCH",
+      badge: cmsRuleMatch ? `${cmsRuleMatch} • ${yearMatch} UPDATE` : `CMS & RCM • ${yearMatch} UPDATE`,
       title: queryText.toUpperCase().length <= 28
         ? queryText.toUpperCase()
         : trimText(queryText.toUpperCase(), 28),
-      subtitle: r(0).title ? trimText(r(0).title, 85) : `${queryText} — Latest Search Results`,
-      stat1Val: `${results.length} Hits`,
-      stat1Lbl: "GOOGLE RESULTS",
-      stat2Val: "2026–27",
-      stat2Lbl: "LIVE WEB DATA",
-      tagline: topAnswer ? trimText(topAnswer, 140) : `Top Google findings for ${queryText}.`,
-      midHeading: "TOP GOOGLE SEARCH RESULTS",
-      card1Title: r(0).title ? trimText(r(0).title, 36) : "Result 1",
-      card1Desc: r(0).snippet ? trimText(r(0).snippet, 165) : "No snippet available.",
-      card2Title: r(1).title ? trimText(r(1).title, 36) : "Result 2",
-      card2Desc: r(1).snippet ? trimText(r(1).snippet, 165) : "No snippet available.",
-      card3Title: r(2).title ? trimText(r(2).title, 36) : "Result 3",
-      card3Desc: r(2).snippet ? trimText(r(2).snippet, 165) : "No snippet available.",
-      tlHeading: "ADDITIONAL SOURCES",
-      tl1Lbl: "SOURCE 1",
-      tl1Val: r(0).link ? getHost(r(0).link) : "Google",
-      tl1End: r(3).title ? trimText(r(3).title, 68) : "Verify latest policy details",
-      tl2Lbl: "SOURCE 2",
-      tl2Val: r(1).link ? getHost(r(1).link) : "Google",
-      tl2End: r(4).title ? trimText(r(4).title, 68) : "Cross-check payer updates",
-      chk1: r(3).snippet ? trimText(r(3).snippet, 115) : `Verify official updates for ${queryText}`,
-      chk2: r(4).snippet ? trimText(r(4).snippet, 115) : "Cross-check effective dates and codes",
-      chk3: r(5).snippet ? trimText(r(5).snippet, 115) : "Update EHR templates if applicable",
-      impact: topAnswer ? trimText(topAnswer, 170) : `Live Google Search summary for ${queryText}.`,
+      subtitle: r(0).title
+        ? trimText(r(0).title, 78)
+        : `What practices need to know for ${queryText}.`,
+      stat1Val,
+      stat1Lbl,
+      stat2Val,
+      stat2Lbl,
+      tagline: topAnswer
+        ? trimText(topAnswer, 130)
+        : `Key regulatory and billing updates practices need to prepare for ${queryText}.`,
+      midHeading: "KEY CHANGES FOR PROVIDERS & PLANS",
+      card1Title: "Key Update",
+      card1Desc: r(0).snippet ? trimText(r(0).snippet, 150) : "Review official payer policy guidance.",
+      card2Title: "Coding & Billing",
+      card2Desc: r(1).snippet ? trimText(r(1).snippet, 150) : "Align templates, modifiers, and edits.",
+      card3Title: "Revenue Impact",
+      card3Desc: r(2).snippet ? trimText(r(2).snippet, 150) : "Monitor claims, denials, and collections.",
+      tlHeading: "SOURCES & EFFECTIVE TIMELINES",
+      tl1Lbl: "PRIMARY",
+      tl1Val: r(0).link ? getHost(r(0).link) : "CMS.GOV",
+      tl1End: `Review final guidance for ${yearMatch}`,
+      tl2Lbl: "SECONDARY",
+      tl2Val: r(1).link ? getHost(r(1).link) : "MEDICARE.GOV",
+      tl2End: "Audit workflows & train billing staff",
+      chk1: r(3).snippet ? trimText(r(3).snippet, 110) : `Verify official policy updates for ${queryText}`,
+      chk2: r(4).snippet ? trimText(r(4).snippet, 110) : "Update EHR templates, fee schedules, and claim scrubbers",
+      chk3: r(5).snippet ? trimText(r(5).snippet, 110) : "Educate providers, coders, and track denial trends weekly",
+      impact: topAnswer
+        ? trimText(topAnswer, 165)
+        : `Proactive preparation helps practices protect revenue and stay compliant with ${queryText}.`,
       hashtags: "#HealthcareRCM #MedicalBilling #PriorAuthorization #MedawakeLLC"
     };
 
