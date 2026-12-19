@@ -15,61 +15,68 @@ export default async function handler(req, res) {
 
   const prompt = `
 You are a US Healthcare Revenue Cycle Management (RCM), Prior Authorization (PA), and Medical Coding researcher.
-Search the live web for the latest, verified 2026-2027 facts, exact dollar amounts, percentages, CPT/HCPCS codes, CMS rule numbers, and effective dates for: "${topic}".
+Search Google for the most current, verified facts, exact numbers, CPT/HCPCS codes, CMS rule numbers, and effective dates for ANY topic the user asked about: "${topic}".
 
-Return ONLY valid JSON (no markdown, no backticks, no explanation) matching this exact structure:
+Fit the REAL extracted facts neatly into this JSON structure so it renders cleanly on a 1200x1500 LinkedIn poster. Never return generic filler text—always use real numbers, dates, and policy details from the search results.
+
+Return ONLY valid JSON (no markdown, no backticks, no explanation):
 {
-  "badge": "SHORT CMS RULE OR YEAR BADGE",
-  "title": "MAX 16 CHAR TITLE",
-  "subtitle": "Concise descriptive subtitle",
-  "stat1Val": "Exact key number (e.g. $1,776 or 24 Hrs)",
-  "stat1Lbl": "SHORT STAT 1 LABEL",
-  "stat2Val": "Second exact number (e.g. $292 or 72 Hrs)",
-  "stat2Lbl": "SHORT STAT 2 LABEL",
-  "tagline": "One crisp summary sentence with the core takeaway",
-  "midHeading": "KEY CHANGES FOR PROVIDERS & PLANS",
-  "card1Title": "Short title 1",
-  "card1Desc": "Specific factual detail with exact numbers/codes",
-  "card2Title": "Short title 2",
-  "card2Desc": "Specific factual detail with exact numbers/codes",
-  "card3Title": "Short title 3",
-  "card3Desc": "Specific factual detail with exact numbers/codes",
+  "badge": "SHORT RULE / YEAR BADGE (max 28 chars)",
+  "title": "SHORT PUNCHY TITLE (max 16 chars)",
+  "subtitle": "Clear subtitle describing the exact update",
+  "stat1Val": "Key number/date #1 (max 10 chars)",
+  "stat1Lbl": "LABEL FOR STAT 1 (max 22 chars)",
+  "stat2Val": "Key number/date #2 (max 10 chars)",
+  "stat2Lbl": "LABEL FOR STAT 2 (max 22 chars)",
+  "tagline": "One crisp takeaway sentence with real facts",
+  "midHeading": "KEY DETAILS & CHANGES",
+  "card1Title": "Short heading 1 (max 22 chars)",
+  "card1Desc": "Specific factual detail with exact numbers/codes (max 95 chars)",
+  "card2Title": "Short heading 2 (max 22 chars)",
+  "card2Desc": "Specific factual detail with exact numbers/codes (max 95 chars)",
+  "card3Title": "Short heading 3 (max 22 chars)",
+  "card3Desc": "Specific factual detail with exact numbers/codes (max 95 chars)",
   "tlHeading": "TIMELINES & MILESTONES",
   "tl1Lbl": "PHASE 1",
   "tl1Val": "Exact date 1",
-  "tl1End": "Short milestone description",
+  "tl1End": "Short milestone summary",
   "tl2Lbl": "PHASE 2",
   "tl2Val": "Exact date 2",
-  "tl2End": "Short milestone description",
-  "chk1": "Specific action item 1 for practices",
-  "chk2": "Specific action item 2 for practices",
-  "chk3": "Specific action item 3 for practices",
+  "tl2End": "Short milestone summary",
+  "chk1": "Actionable step 1 based on this topic",
+  "chk2": "Actionable step 2 based on this topic",
+  "chk3": "Actionable step 3 based on this topic",
   "impact": "One clear sentence on revenue cycle, billing, or compliance impact",
   "hashtags": "#HealthcareRCM #MedicalBilling #PriorAuthorization #MedawakeLLC"
 }`;
 
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
+
+  async function callGemini(useSearch) {
+    const body = { contents: [{ parts: [{ text: prompt }] }] };
+    if (useSearch) body.tools = [{ google_search: {} }];
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    return { ok: r.ok, status: r.status, data: d };
+  }
+
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          tools: [{ google_search: {} }]
-        })
-      }
-    );
+    let result = await callGemini(true);
+    if (!result.ok) {
+      result = await callGemini(false);
+    }
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      return res.status(response.status).json({
-        error: data?.error?.message || `Gemini API error ${response.status}`
+    if (!result.ok) {
+      return res.status(result.status).json({
+        error: result.data?.error?.message || `Gemini API error ${result.status}`
       });
     }
 
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const rawText = result.data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     const cleaned = rawText.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
     const start = cleaned.indexOf("{");
     const end = cleaned.lastIndexOf("}");
