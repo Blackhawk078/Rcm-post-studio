@@ -55,7 +55,7 @@ Return ONLY a valid JSON object (no markdown fences, no extra text) with this ex
 `;
 
     const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: "gemini-2.5-flash",
       contents: prompt
     });
 
