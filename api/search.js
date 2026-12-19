@@ -8,85 +8,69 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Topic is required" });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({ error: "GEMINI_API_KEY is missing in Vercel Environment Variables." });
-  }
-
-  const prompt = `
-You are a US Healthcare Revenue Cycle Management (RCM), Prior Authorization (PA), and Medical Coding researcher.
-Search Google for the most current, verified facts, exact numbers, CPT/HCPCS codes, CMS rule numbers, and effective dates for ANY topic the user asked about: "${topic}".
-
-Fit the REAL extracted facts neatly into this JSON structure so it renders cleanly on a 1200x1500 LinkedIn poster. Never return generic filler text—always use real numbers, dates, and policy details from the search results.
-
-Return ONLY valid JSON (no markdown, no backticks, no explanation):
-{
-  "badge": "SHORT RULE / YEAR BADGE (max 28 chars)",
-  "title": "SHORT PUNCHY TITLE (max 16 chars)",
-  "subtitle": "Clear subtitle describing the exact update",
-  "stat1Val": "Key number/date #1 (max 10 chars)",
-  "stat1Lbl": "LABEL FOR STAT 1 (max 22 chars)",
-  "stat2Val": "Key number/date #2 (max 10 chars)",
-  "stat2Lbl": "LABEL FOR STAT 2 (max 22 chars)",
-  "tagline": "One crisp takeaway sentence with real facts",
-  "midHeading": "KEY DETAILS & CHANGES",
-  "card1Title": "Short heading 1 (max 22 chars)",
-  "card1Desc": "Specific factual detail with exact numbers/codes (max 95 chars)",
-  "card2Title": "Short heading 2 (max 22 chars)",
-  "card2Desc": "Specific factual detail with exact numbers/codes (max 95 chars)",
-  "card3Title": "Short heading 3 (max 22 chars)",
-  "card3Desc": "Specific factual detail with exact numbers/codes (max 95 chars)",
-  "tlHeading": "TIMELINES & MILESTONES",
-  "tl1Lbl": "PHASE 1",
-  "tl1Val": "Exact date 1",
-  "tl1End": "Short milestone summary",
-  "tl2Lbl": "PHASE 2",
-  "tl2Val": "Exact date 2",
-  "tl2End": "Short milestone summary",
-  "chk1": "Actionable step 1 based on this topic",
-  "chk2": "Actionable step 2 based on this topic",
-  "chk3": "Actionable step 3 based on this topic",
-  "impact": "One clear sentence on revenue cycle, billing, or compliance impact",
-  "hashtags": "#HealthcareRCM #MedicalBilling #PriorAuthorization #MedawakeLLC"
-}`;
-
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
-
-  async function callGemini(useSearch) {
-    const body = { contents: [{ parts: [{ text: prompt }] }] };
-    if (useSearch) body.tools = [{ google_search: {} }];
-    const r = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    const d = await r.json();
-    return { ok: r.ok, status: r.status, data: d };
+  const serpKey = process.env.SERPAPI_KEY;
+  if (!serpKey) {
+    return res.status(500).json({ error: "SERPAPI_KEY is missing in Vercel Environment Variables." });
   }
 
   try {
-    let result = await callGemini(true);
-    if (!result.ok) {
-      result = await callGemini(false);
-    }
+    const query = encodeURIComponent(String(topic).trim());
+    const url = `https://serpapi.com/search.json?engine=google&q=${query}&gl=us&hl=en&api_key=${serpKey}`;
 
-    if (!result.ok) {
-      return res.status(result.status).json({
-        error: result.data?.error?.message || `Gemini API error ${result.status}`
+    const searchResp = await fetch(url);
+    const searchData = await searchResp.json();
+
+    if (!searchResp.ok || searchData.error) {
+      return res.status(searchResp.status || 500).json({
+        error: searchData.error || `SerpApi error ${searchResp.status}`
       });
     }
 
-    const rawText = result.data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    const cleaned = rawText.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
-    const start = cleaned.indexOf("{");
-    const end = cleaned.lastIndexOf("}");
+    const results = searchData.organic_results || [];
+    const r = (i) => results[i] || { title: "", snippet: "", link: "" };
+    const topAnswer =
+      searchData.answer_box?.answer ||
+      searchData.answer_box?.snippet ||
+      searchData.knowledge_graph?.description ||
+      r(0).snippet ||
+      "";
 
-    if (start === -1 || end === -1) {
-      return res.status(502).json({ error: "Model did not return valid JSON." });
-    }
+    const getHost = (link) => {
+      try { return new URL(link).hostname.replace(/^www\./, ""); }
+      catch { return "Google"; }
+    };
 
-    const parsed = JSON.parse(cleaned.slice(start, end + 1));
-    return res.status(200).json({ data: parsed });
+    const posterData = {
+      badge: "LIVE GOOGLE SEARCH",
+      title: String(topic).trim().slice(0, 16).toUpperCase(),
+      subtitle: r(0).title ? r(0).title.slice(0, 68) : `${topic} — Latest Search Results`,
+      stat1Val: `${results.length} Hits`,
+      stat1Lbl: "GOOGLE RESULTS",
+      stat2Val: "2026–27",
+      stat2Lbl: "LIVE WEB DATA",
+      tagline: topAnswer ? topAnswer.slice(0, 95) : `Top Google findings for ${topic}.`,
+      midHeading: "TOP GOOGLE SEARCH RESULTS",
+      card1Title: r(0).title ? r(0).title.slice(0, 26) : "Result 1",
+      card1Desc: r(0).snippet ? r(0).snippet.slice(0, 115) : "No snippet available.",
+      card2Title: r(1).title ? r(1).title.slice(0, 26) : "Result 2",
+      card2Desc: r(1).snippet ? r(1).snippet.slice(0, 115) : "No snippet available.",
+      card3Title: r(2).title ? r(2).title.slice(0, 26) : "Result 3",
+      card3Desc: r(2).snippet ? r(2).snippet.slice(0, 115) : "No snippet available.",
+      tlHeading: "ADDITIONAL SOURCES",
+      tl1Lbl: "SOURCE 1",
+      tl1Val: r(0).link ? getHost(r(0).link) : "Google",
+      tl1End: r(3).title ? r(3).title.slice(0, 52) : "Verify latest policy details",
+      tl2Lbl: "SOURCE 2",
+      tl2Val: r(1).link ? getHost(r(1).link) : "Google",
+      tl2End: r(4).title ? r(4).title.slice(0, 52) : "Cross-check payer updates",
+      chk1: r(3).snippet ? r(3).snippet.slice(0, 72) : `Verify official updates for ${topic}`,
+      chk2: r(4).snippet ? r(4).snippet.slice(0, 72) : "Cross-check effective dates and codes",
+      chk3: r(5).snippet ? r(5).snippet.slice(0, 72) : "Update EHR templates if applicable",
+      impact: topAnswer ? topAnswer.slice(0, 110) : `Live Google Search summary for ${topic}.`,
+      hashtags: "#HealthcareRCM #MedicalBilling #PriorAuthorization #MedawakeLLC"
+    };
+
+    return res.status(200).json({ data: posterData });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Server error" });
   }
