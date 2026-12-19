@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RCM &amp; PA Studio — AI Infographic Poster Generator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; min-height: 100%;
+      background-color: #070d19; color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.45; overflow-x: hidden;
+    }
+    .topbar {
+      background-color: #060c18; border-bottom: 1px solid #1e293b;
+      padding: 12px 18px; display: flex; align-items: center;
+      justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      position: sticky; top: 0; z-index: 40;
+    }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 9px;
+      background-color: #0a2638; border: 1px solid #00d4c8;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .brand-title { font-size: 16px; font-weight: 800; color: #f1f5f9; letter-spacing: 0.02em; }
+    .brand-title span { color: #00d4c8; }
+    .brand-sub { font-size: 11px; color: #94a3b8; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .btn {
+      appearance: none; -webkit-appearance: none;
+      border: 1px solid #334155; border-radius: 8px;
+      background-color: #1e293b; color: #f1f5f9;
+      font-family: inherit; font-size: 12px; font-weight: 700;
+      padding: 9px 14px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { background-color: #334155; }
+    .btn-primary { background-color: #00b8a9; border-color: #00d4c8; color: #041220; }
+    .btn-primary:hover { background-color: #00d4c8; }
+    .btn-outline { background-color: #0f172a; border-color: #334155; color: #e2e8f0; }
+    .btn:disabled { opacity: 0.7; cursor: not-allowed; }
+
+    .workspace {
+      display: flex; flex-direction: row; align-items: flex-start;
+      width: 100%; max-width: 1560px; margin: 0 auto;
+    }
+    .controls-panel {
+      width: 420px; flex-shrink: 0; background-color: #0b1120;
+      border-right: 1px solid #1e293b; padding: 16px;
+      display: flex; flex-direction: column; gap: 14px;
+      max-height: calc(100vh - 63px); overflow-y: auto;
+    }
+    .preview-panel {
+      flex: 1; min-width: 0; padding: 20px;
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: flex-start; background-color: #070d19;
+    }
+    .card {
+      background-color: #111827; border: 1px solid #1e293b;
+      border-radius: 10px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .card-accent { background-color: #0c1d31; border: 1px solid #007d76; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .card-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #00d4c8; }
+    .badge-pill {
+      font-size: 10px; font-weight: 700; color: #99f6e4;
+      background-color: #0b2d30; border: 1px solid #00a89b;
+      border-radius: 999px; padding: 2px 8px; white-space: nowrap;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11px; font-weight: 600; color: #cbd5e1; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    input[type="text"], select, textarea {
+      width: 100%; background-color: #0f172a; color: #f1f5f9;
+      border: 1px solid #334155; border-radius: 7px; padding: 8px 10px;
+      font-family: inherit; font-size: 12px; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #00d4c8; }
+    textarea { resize: vertical; min-height: 52px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      appearance: none; -webkit-appearance: none;
+      background-color: #0f172a; color: #ccfbf7;
+      border: 1px solid #1f5f61; border-radius: 999px;
+      padding: 4px 9px; font-family: inherit; font-size: 10.5px;
+      font-weight: 600; cursor: pointer;
+    }
+    .chip:hover { background-color: #134e4a; border-color: #00d4c8; }
+    .search-status {
+      font-size: 11px; color: #99f6e4; background-color: #0a2a2d;
+      border: 1px solid #0f766e; border-radius: 6px; padding: 6px 9px; display: none;
+    }
+    .search-status.show { display: block; }
+    .spinner {
+      width: 14px; height: 14px; border: 2px solid rgba(4, 18, 32, 0.3);
+      border-top-color: #041220; border-radius: 50%;
+      animation: spin 0.7s linear infinite; display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .canvas-frame { width: 100%; max-width: 760px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .canvas-caption {
+      font-size: 12px; color: #94a3b8; width: 100%;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .canvas-caption strong { color: #00d4c8; }
+    #posterCanvas {
+      width: 100%; height: auto; display: block; border-radius: 12px;
+      border: 1px solid #1e293b; background-color: #0b1e3d;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background-color: rgba(2, 6, 23, 0.85);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 680px; background-color: #111827;
+      border: 1px solid #334155; border-radius: 12px; overflow: hidden;
+      display: flex; flex-direction: column; max-height: 90vh;
+    }
+    .modal-header, .modal-footer {
+      background-color: #080f1d; padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .modal-header { border-bottom: 1px solid #1e293b; }
+    .modal-footer { border-top: 1px solid #1e293b; justify-content: flex-end; }
+    .modal-body { padding: 16px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px;
+      background-color: #0f172a; color: #f1f5f9;
+      border: 1px solid #00d4c8; border-radius: 8px; padding: 10px 16px;
+      font-size: 12px; font-weight: 700; display: none; z-index: 80;
+    }
+    .toast.show { display: block; }
+
+    @media (max-width: 980px) {
+      .workspace { flex-direction: column; }
+      .controls-panel { width: 100%; max-height: none; border-right: none; border-bottom: 1px solid #1e293b; }
+      .preview-panel { width: 100%; padding: 14px; }
+    }
+    @media (max-width: 520px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .topbar-actions { width: 100%; }
+      .topbar-actions .btn { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00d4c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 12 6 12 9 3 13 21 16 9 18 12 23 12"></polyline>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">RCM &amp; PA <span>Studio Pro</span></div>
+        <div class="brand-sub">AI Infographic Poster Generator • 1200×1500 LinkedIn Portrait</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-outline" id="openCaptionBtn">LinkedIn Caption</button>
+      <button type="button" class="btn btn-primary" id="downloadPngBtn">Download PNG</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="controls-panel">
+      <section class="card card-accent">
+        <div class="card-header">
+          <span class="card-title">AI Topic Research &amp; Auto-Fill</span>
+          <span class="badge-pill">Live /api/search</span>
+        </div>
+        <div class="field">
+          <input type="text" id="searchInput" placeholder="e.g. Pharmacy PA CMS-0062-P, Modifier 25 2027..." />
+        </div>
+        <div class="chip-row">
+          <button type="button" class="chip" data-query="Pharmacy PA CMS-0062-P">Pharmacy PA (CMS-0062-P)</button>
+          <button type="button" class="chip" data-query="CMS-0057-F 2027 FHIR APIs">CMS-0057-F 2027</button>
+          <button type="button" class="chip" data-query="CY 2027 Telehealth Q3014">Telehealth Q3014</button>
+          <button type="button" class="chip" data-query="G2211 B1 B2 2027">G2211 → B1/B2</button>
+          <button type="button" class="chip" data-query="RPM & RTM 2027">RPM &amp; RTM 2027</button>
+          <button type="button" class="chip" data-query="WISeR Pilot Results">WISeR Pilot</button>
+        </div>
+        <button type="button" class="btn btn-primary" id="searchBtn" style="width:100%;">Search &amp; Generate Poster (AI)</button>
+        <div class="search-status" id="searchStatus"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">Verified Offline Presets</div>
+        <select id="presetSelect">
+          <option value="pharmacy-pa">1. Pharmacy PA — CMS-0062-P (2026–2027)</option>
+          <option value="fhir-2027">2. CMS-0057-F — 2027 FHIR API Mandates</option>
+          <option value="telehealth-2027">3. CY 2027 Telehealth — Q3014 &amp; G-Codes</option>
+          <option value="g2211-2027">4. CY 2027 MPFS — G2211 → B1 / B2</option>
+          <option value="rpm-rtm">5. RPM &amp; RTM — 2027 Remote Monitoring</option>
+          <option value="wiser-pilot">6. WISeR Model — AI PA Pilot</option>
+        </select>
+      </section>
+
+      <section class="card">
+        <div class="card-title">Poster Content Editor</div>
+        <div class="grid-2">
+          <div class="field"><label for="inBadge">Top Badge</label><input type="text" id="inBadge" /></div>
+          <div class="field"><label for="inTitle">Main Title</label><input type="text" id="inTitle" /></div>
+        </div>
+        <div class="field"><label for="inSubtitle">Subtitle</label><input type="text" id="inSubtitle" /></div>
+        <div class="grid-2">
+          <div class="field"><label for="inStat1Val">Stat 1 Value</label><input type="text" id="inStat1Val" /></div>
+          <div class="field"><label for="inStat1Lbl">Stat 1 Label</label><input type="text" id="inStat1Lbl" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label for="inStat2Val">Stat 2 Value</label><input type="text" id="inStat2Val" /></div>
+          <div class="field"><label for="inStat2Lbl">Stat 2 Label</label><input type="text" id="inStat2Lbl" /></div>
+        </div>
+        <div class="field"><label for="inTagline">Summary Line</label><textarea id="inTagline"></textarea></div>
+        <div class="field"><label for="inMidHeading">Middle Section Heading</label><input type="text" id="inMidHeading" /></div>
+        <div class="field"><label for="inCard1Title">Card 1 Title</label><input type="text" id="inCard1Title" /></div>
+        <div class="field"><label for="inCard1Desc">Card 1 Detail</label><textarea id="inCard1Desc"></textarea></div>
+        <div class="field"><label for="inCard2Title">Card 2 Title</label><input type="text" id="inCard2Title" /></div>
+        <div class="field"><label for="inCard2Desc">Card 2 Detail</label><textarea id="inCard2Desc"></textarea></div>
+        <div class="field"><label for="inCard3Title">Card 3 Title</label><input type="text" id="inCard3Title" /></div>
+        <div class="field"><label for="inCard3Desc">Card 3 Detail</label><textarea id="inCard3Desc"></textarea></div>
+        <div class="field"><label for="inTlHeading">Timeline Heading</label><input type="text" id="inTlHeading" /></div>
+        <div class="grid-2">
+          <div class="field"><label for="inTl1Val">Phase 1 Date</label><input type="text" id="inTl1Val" /></div>
+          <div class="field"><label for="inTl1End">Phase 1 Outcome</label><input type="text" id="inTl1End" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label for="inTl2Val">Phase 2 Date</label><input type="text" id="inTl2Val" /></div>
+          <div class="field"><label for="inTl2End">Phase 2 Outcome</label><input type="text" id="inTl2End" /></div>
+        </div>
+        <div class="field"><label for="inChk1">Action Item 1</label><input type="text" id="inChk1" /></div>
+        <div class="field"><label for="inChk2">Action Item 2</label><input type="text" id="inChk2" /></div>
+        <div class="field"><label for="inChk3">Action Item 3</label><input type="text" id="inChk3" /></div>
+        <div class="field"><label for="inImpact">Revenue / Practice Impact</label><textarea id="inImpact"></textarea></div>
+        <div class="field"><label for="inHashtags">Hashtags</label><input type="text" id="inHashtags" /></div>
+      </section>
+    </aside>
+
+    <main class="preview-panel">
+      <div class="canvas-frame">
+        <div class="canvas-caption">
+          <span>Live Preview — <strong>1200×1500 px</strong> (4:5 LinkedIn)</span>
+          <span>Medawake LLC Brand Theme</span>
+        </div>
+        <canvas id="posterCanvas" width="1200" height="1500"></canvas>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="captionModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span style="font-size:14px;font-weight:800;">LinkedIn Post Caption</span>
+        <button type="button" class="btn btn-outline" id="closeCaptionBtn">Close</button>
+      </div>
+      <div class="modal-body">
+        <textarea id="captionTextarea" style="min-height:240px;"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="copyCaptionBtn">Copy Caption</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      var W = 1200, H = 1500;
+      var canvas = document.getElementById("posterCanvas");
+      var ctx = canvas.getContext("2d");
+
+      function $(id) { return document.getElementById(id); }
+
+      var PRESETS = {
+        "pharmacy-pa": {
+          badge: "CMS-0062-P PROPOSED RULE",
+          title: "PHARMACY PA",
+          subtitle: "2026–2027 Prescription Drug Prior Authorization Updates",
+          stat1Val: "24 Hrs", stat1Lbl: "EXPEDITED DRUG PA",
+          stat2Val: "72 Hrs", stat2Lbl: "STANDARD DRUG PA",
+          tagline: "Expands electronic prior authorization and FHIR APIs to prescription drugs.",
+          midHeading: "KEY CHANGES FOR PROVIDERS & PLANS",
+          card1Title: "Faster Drug PA Clocks",
+          card1Desc: "Proposes 24-hour expedited and 72-hour standard timelines for prescription drugs.",
+          card2Title: "PDex & FHIR APIs",
+          card2Desc: "Connects EHRs to PDex US Drug Formulary, CRD, DTR, and PAS workflows.",
+          card3Title: "Public PA Reporting",
+          card3Desc: "MA, FFS & QHP reports due March 31; Managed Care 90 days post-rating period.",
+          tlHeading: "TIMELINES & MILESTONES",
+          tl1Lbl: "PHASE 1", tl1Val: "Apr 14, 2026", tl1End: "CMS-0062-P proposed rule published",
+          tl2Lbl: "PHASE 2", tl2Val: "Oct 1, 2027", tl2End: "Target drug PA compliance milestone",
+          chk1: "Audit top specialty & retail drug PA bottlenecks",
+          chk2: "Verify EHR FHIR & ePA vendor readiness",
+          chk3: "Track specific denial rationales for faster appeals",
+          impact: "Reduces therapy delays and manual faxing across medical and pharmacy benefits.",
+          hashtags: "#PharmacyPA #CMS0062P #PriorAuthorization #FHIR #HealthcareRCM #MedawakeLLC"
+        },
+        "fhir-2027": {
+          badge: "CMS-0057-F WAVE 2",
+          title: "2027 FHIR APIs",
+          subtitle: "Interoperability & Digital Prior Authorization Mandates",
+          stat1Val: "4 APIs", stat1Lbl: "MANDATED HL7 FHIR R4",
+          stat2Val: "Jan 1, 2027", stat2Lbl: "GO-LIVE DEADLINE",
+          tagline: "Automates prior auth rules, attachments, and real-time payer decisions.",
+          midHeading: "KEY API REQUIREMENTS",
+          card1Title: "Prior Auth API",
+          card1Desc: "Queries PA rules, required docs, and returns electronic approvals directly in EHR.",
+          card2Title: "Provider & Payer APIs",
+          card2Desc: "Shares claims, clinical history, and prior authorization status across health plans.",
+          card3Title: "Patient Access API",
+          card3Desc: "Gives patients direct visibility into PA statuses, dates, and denial reasons.",
+          tlHeading: "IMPLEMENTATION WAVES",
+          tl1Lbl: "WAVE 1", tl1Val: "Jan 1, 2026", tl1End: "72h/7d clocks & Mar 31 metrics live",
+          tl2Lbl: "WAVE 2", tl2Val: "Jan 1, 2027", tl2End: "All 4 HL7 FHIR R4 APIs required",
+          chk1: "Inventory top payers' FHIR R4 endpoints",
+          chk2: "Test CRD, DTR, and PAS integration with EHR",
+          chk3: "Retire manual portal & fax workflows",
+          impact: "Eliminates disconnected portals and accelerates patient access to care.",
+          hashtags: "#CMS0057F #FHIR #Interoperability #PriorAuthorization #HealthcareRCM #MedawakeLLC"
+        },
+        "telehealth-2027": {
+          badge: "CY 2027 MPFS",
+          title: "TELEHEALTH",
+          subtitle: "Q3014 Facility Fee & New Virtual Care G-Codes",
+          stat1Val: "$32.65", stat1Lbl: "CY 2027 Q3014 FEE",
+          stat2Val: "+2.5%", stat2Lbl: "VS $31.85 IN CY 2026",
+          tagline: "Updated originating site rates and new virtual care codes effective Jan 1, 2027.",
+          midHeading: "KEY CODING UPDATES",
+          card1Title: "Q3014 Rate Increase",
+          card1Desc: "Originating site facility fee rises from $31.85 to $32.65 for CY 2027.",
+          card2Title: "New Virtual G-Codes",
+          card2Desc: "GACP1, GSLPP, and GADV1 launch for longitudinal virtual care delivery.",
+          card3Title: "POS & Modifiers",
+          card3Desc: "Validate POS 10/02 and modifiers 95, 93, and FQ on every telehealth claim.",
+          tlHeading: "TIMELINES & MILESTONES",
+          tl1Lbl: "PREP", tl1Val: "Q4 2026", tl1End: "Load updated rates & G-codes in EHR",
+          tl2Lbl: "GO-LIVE", tl2Val: "Jan 1, 2027", tl2End: "New CY 2027 telehealth rules active",
+          chk1: "Update Q3014 fee schedule to $32.65",
+          chk2: "Map GACP1, GSLPP, and GADV1 charge sets",
+          chk3: "Audit Q1 2027 remits for modifier edits",
+          impact: "Prevents preventable telehealth denials and protects virtual care margins.",
+          hashtags: "#Telehealth2027 #Q3014 #GACP1 #GSLPP #HealthcareRCM #MedawakeLLC"
+        },
+        "g2211-2027": {
+          badge: "CY 2027 MPFS",
+          title: "G2211 → B1/B2",
+          subtitle: "Complexity Add-On Transition & 0-Day Global E/M",
+          stat1Val: "+16%", stat1Lbl: "MODIFIER B1 VALUE",
+          stat2Val: "+32%", stat2Lbl: "MODIFIER B2 (ACO)",
+          tagline: "Retire legacy G2211 templates early to prevent front-end claim rejections.",
+          midHeading: "KEY TRANSITION IMPACTS",
+          card1Title: "Retire Legacy G2211",
+          card1Desc: "Leaving G2211 in EHR favorites triggers clearinghouse rejections Jan 1, 2027.",
+          card2Title: "B1 / B2 Modifiers",
+          card2Desc: "Identify ACO-aligned patients to capture the full +32% B2 adjustment.",
+          card3Title: "0-Day Global E/M",
+          card3Desc: "Monitor payment variances during Q1 2027 remittance (835) audits.",
+          tlHeading: "READINESS TIMELINE",
+          tl1Lbl: "PREP", tl1Val: "Q4 2026", tl1End: "Update EHR templates & scrubbers",
+          tl2Lbl: "EFFECTIVE", tl2Val: "Jan 1, 2027", tl2End: "B1/B2 modifier reporting live",
+          chk1: "Remove G2211 from EHR quick-pick lists",
+          chk2: "Train coders on B1 (+16%) vs B2 (+32%) rules",
+          chk3: "Track Q1 2027 835 remittances closely",
+          impact: "Preserves longitudinal E/M revenue and avoids front-end claim backlogs.",
+          hashtags: "#G2211 #B1B2 #CY2027MPFS #MedicalCoding #HealthcareRCM #MedawakeLLC"
+        },
+        "rpm-rtm": {
+          badge: "2027 CODING UPDATE",
+          title: "RPM & RTM",
+          subtitle: "Remote Patient & Therapeutic Monitoring Compliance",
+          stat1Val: "16 Days", stat1Lbl: "DATA THRESHOLD / 30D",
+          stat2Val: "20 Min", stat2Lbl: "INTERACTIVE TIME",
+          tagline: "Clean consent, transmission logs, and time notes drive audit-proof billing.",
+          midHeading: "CORE AUDIT PRIORITIES",
+          card1Title: "Consent Logging",
+          card1Desc: "Record verbal or written patient consent at enrollment before billing.",
+          card2Title: "16-Day Supply Check",
+          card2Desc: "Verify device data transmission days before submitting CPT 99454.",
+          card3Title: "Time Separation",
+          card3Desc: "Log interactive clinical minutes (99457/99458) separately from E/M visits.",
+          tlHeading: "MONTHLY WORKFLOW",
+          tl1Lbl: "DAY 1", tl1Val: "Enrollment", tl1End: "Capture consent & medical necessity",
+          tl2Lbl: "MONTHLY", tl2Val: "Pre-Bill Audit", tl2End: "Verify 16-day logs & 20-min calls",
+          chk1: "Verify FDA-cleared device transmission dates",
+          chk2: "Check RTM codes (98975–98981) for MSK/resp",
+          chk3: "Audit interactive call timestamps pre-claim",
+          impact: "Secures predictable recurring care management cash flow without clawbacks.",
+          hashtags: "#RPM #RTM #CPT99454 #RemoteMonitoring #HealthcareRCM #MedawakeLLC"
+        },
+        "wiser-pilot": {
+          badge: "CMS PILOT 2026–2031",
+          title: "WISeR MODEL",
+          subtitle: "AI-Enabled Original Medicare Prior Authorization",
+          stat1Val: "6 States", stat1Lbl: "AZ NJ OH OK TX WA",
+          stat2Val: "2026–31", stat2Lbl: "PILOT WINDOW",
+          tagline: "AI supports rule checking; qualified clinicians make every final decision.",
+          midHeading: "HOW WISeR CHANGES PA",
+          card1Title: "Digital Verification",
+          card1Desc: "Checks eligibility and Medicare coverage criteria in real time.",
+          card2Title: "Human Oversight",
+          card2Desc: "Qualified clinicians retain final approval and denial authority.",
+          card3Title: "Clearer Rationale",
+          card3Desc: "Transparent status tracking and specific documented outcomes.",
+          tlHeading: "PILOT TIMELINE",
+          tl1Lbl: "LAUNCH", tl1Val: "Jan 1, 2026", tl1End: "Original Medicare pilot active",
+          tl2Lbl: "EVALUATE", tl2Val: "2026–2031", tl2End: "Multi-year outcomes & speed review",
+          chk1: "Confirm state & CPT code inclusion",
+          chk2: "Attach complete clinical notes digitally",
+          chk3: "Track real-time PA status & turnaround",
+          impact: "Moves prior authorization from weeks to days with clinician-driven review.",
+          hashtags: "#WISeRModel #Medicare #PriorAuthorization #AIinHealthcare #MedawakeLLC"
+        }
+      };
+
+      var FIELD_MAP = {
+        badge: "inBadge", title: "inTitle", subtitle: "inSubtitle",
+        stat1Val: "inStat1Val", stat1Lbl: "inStat1Lbl",
+        stat2Val: "inStat2Val", stat2Lbl: "inStat2Lbl",
+        tagline: "inTagline", midHeading: "inMidHeading",
+        card1Title: "inCard1Title", card1Desc: "inCard1Desc",
+        card2Title: "inCard2Title", card2Desc: "inCard2Desc",
+        card3Title: "inCard3Title", card3Desc: "inCard3Desc",
+        tlHeading: "inTlHeading",
+        tl1Val: "inTl1Val", tl1End: "inTl1End",
+        tl2Val: "inTl2Val", tl2End: "inTl2End",
+        chk1: "inChk1", chk2: "inChk2", chk3: "inChk3",
+        impact: "inImpact", hashtags: "inHashtags"
+      };
+
+      var currentData = Object.assign({}, PRESETS["pharmacy-pa"]);
+
+      function showToast(msg) {
+        var t = $("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        clearTimeout(t._timer);
+        t._timer = setTimeout(function () { t.classList.remove("show"); }, 2600);
+      }
+
+      function setFormData(d) {
+        currentData = Object.assign({}, currentData, d);
+        Object.keys(FIELD_MAP).forEach(function (k) {
+          var el = $(FIELD_MAP[k]);
+          if (el) el.value = currentData[k] || "";
+        });
+        renderPoster();
+        syncCaption();
+      }
+
+      function readFormData() {
+        Object.keys(FIELD_MAP).forEach(function (k) {
+          var el = $(FIELD_MAP[k]);
+          if (el) currentData[k] = el.value;
+        });
+        return currentData;
+      }
+
+      function rr(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function drawWrapped(text, x, y, maxW, lh, maxLines) {
+        var words = String(text || "").split(/\s+/);
+        var line = "", count = 0;
+        for (var i = 0; i < words.length; i++) {
+          var test = line ? line + " " + words[i] : words[i];
+          if (ctx.measureText(test).width > maxW && line) {
+            ctx.fillText(line, x, y + count * lh);
+            count++;
+            line = words[i];
+            if (maxLines && count >= maxLines) return count;
+          } else {
+            line = test;
+          }
+        }
+        if (line) { ctx.fillText(line, x, y + count * lh); count++; }
+        return count;
+      }
+
+      function renderPoster() {
+        var d = readFormData();
+        ctx.clearRect(0, 0, W, H);
+
+        ctx.fillStyle = "#F2F7FB";
+        ctx.fillRect(0, 0, W, H);
+
+        var grad = ctx.createLinearGradient(0, 0, W, 420);
+        grad.addColorStop(0, "#071A36");
+        grad.addColorStop(1, "#0E345E");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, 430);
+
+        var badgeText = (d.badge || "RCM UPDATE").toUpperCase();
+        ctx.font = "800 18px -apple-system, Segoe UI, Arial, sans-serif";
+        var bw = Math.min(540, ctx.measureText(badgeText).width + 44);
+        ctx.fillStyle = "rgba(0, 212, 200, 0.2)";
+        ctx.strokeStyle = "#00D4C8";
+        ctx.lineWidth = 2;
+        rr(60, 56, bw, 42, 21); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#B5FFF7";
+        ctx.fillText(badgeText, 82, 83);
+
+        ctx.fillStyle = "#00D4C8";
+        ctx.font = "900 76px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.fillText(d.title || "RCM UPDATE", 60, 186);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "700 30px -apple-system, Segoe UI, Arial, sans-serif";
+        drawWrapped(d.subtitle || "", 60, 238, 1080, 38, 2);
+
+        ctx.fillStyle = "rgba(255,255,255,0.08)";
+        ctx.strokeStyle = "rgba(0,212,200,0.45)";
+        ctx.lineWidth = 2;
+        rr(60, 310, 320, 90, 16); ctx.fill(); ctx.stroke();
+        rr(405, 310, 320, 90, 16); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = "#00D4C8";
+        ctx.font = "900 36px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.fillText(d.stat1Val || "", 84, 355);
+        ctx.fillText(d.stat2Val || "", 429, 355);
+
+        ctx.fillStyle = "#CBD5E1";
+        ctx.font = "700 14px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.fillText((d.stat1Lbl || "").toUpperCase(), 84, 382);
+        ctx.fillText((d.stat2Lbl || "").toUpperCase(), 429, 382);
+
+        ctx.fillStyle = "#00897F";
+        ctx.fillRect(0, 430, W, 68);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "700 23px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(d.tagline || "", W / 2, 472);
+        ctx.textAlign = "left";
+
+        ctx.fillStyle = "#0B1E3D";
+        ctx.font = "900 24px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.fillText((d.midHeading || "KEY CHANGES").toUpperCase(), 60, 558);
+
+        var cards = [
+          { t: d.card1Title, b: d.card1Desc, c: "#0B1E3D" },
+          { t: d.card2Title, b: d.card2Desc, c: "#00897F" },
+          { t: d.card3Title, b: d.card3Desc, c: "#0B1E3D" }
+        ];
+        for (var i = 0; i < 3; i++) {
+          var cx = 60 + i * 372;
+          ctx.fillStyle = "#FFFFFF";
+          ctx.strokeStyle = "#CBD5E1";
+          ctx.lineWidth = 2;
+          rr(cx, 586, 336, 250, 18); ctx.fill(); ctx.stroke();
+
+          ctx.fillStyle = cards[i].c;
+          rr(cx, 586, 336, 16, 18); ctx.fill();
+          ctx.fillRect(cx, 594, 336, 8);
+
+          ctx.fillStyle = "#0B1E3D";
+          ctx.font = "800 24px -apple-system, Segoe UI, Arial, sans-serif";
+          drawWrapped(cards[i].t || "", cx + 26, 646, 284, 30, 2);
+
+          ctx.fillStyle = "#475569";
+          ctx.font = "500 20px -apple-system, Segoe UI, Arial, sans-serif";
+          drawWrapped(cards[i].b || "", cx + 26, 718, 284, 28, 4);
+        }
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.strokeStyle = "#CBD5E1";
+        ctx.lineWidth = 2;
+        rr(60, 876, 1080, 176, 18); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = "#0B1E3D";
+        ctx.font = "900 22px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.fillText((d.tlHeading || "TIMELINES & MILESTONES").toUpperCase(), 92, 922);
+
+        ctx.fillStyle = "#00897F";
+        rr(92, 948, 128, 36, 18); ctx.fill();
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "800 15px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.textAlign = "center"; ctx.fillText("PHASE 1", 156, 972); ctx.textAlign = "left";
+        ctx.fillStyle = "#0B1E3D";
+        ctx.font = "800 24px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.fillText(d.tl1Val || "", 240, 975);
+        ctx.fillStyle = "#475569";
+        ctx.font = "500 19px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.fillText(d.tl1End || "", 92, 1018);
+
+        ctx.fillStyle = "#0B1E3D";
+        rr(632, 948, 128, 36, 18); ctx.fill();
+        ctx.fillStyle = "#00D4C8";
+        ctx.font = "800 15px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.textAlign = "center"; ctx.fillText("PHASE 2", 696, 972); ctx.textAlign = "left";
+        ctx.fillStyle = "#0B1E3D";
+        ctx.font = "800 24px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.fillText(d.tl2Val || "", 780, 975);
+        ctx.fillStyle = "#475569";
+        ctx.font = "500 19px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.fillText(d.tl2End || "", 632, 1018);
+
+        ctx.fillStyle = "#0B1E3D";
+        rr(60, 1088, 1080, 210, 18); ctx.fill();
+
+        ctx.fillStyle = "#00D4C8";
+        ctx.font = "900 22px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.fillText("ACTION CHECKLIST FOR PRACTICES", 92, 1136);
+
+        var chks = [d.chk1, d.chk2, d.chk3];
+        for (var ci = 0; ci < 3; ci++) {
+          var cy = 1178 + ci * 40;
+          ctx.fillStyle = "#00D4C8";
+          ctx.beginPath(); ctx.arc(106, cy - 7, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = "600 21px -apple-system, Segoe UI, Arial, sans-serif";
+          ctx.fillText(chks[ci] || "", 130, cy);
+        }
+
+        ctx.fillStyle = "#E6F8F6";
+        ctx.strokeStyle = "#00A89B";
+        ctx.lineWidth = 2;
+        rr(60, 1326, 1080, 74, 14); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#0B1E3D";
+        ctx.font = "700 20px -apple-system, Segoe UI, Arial, sans-serif";
+        drawWrapped(d.impact || "", 88, 1370, 1024, 26, 2);
+
+        ctx.fillStyle = "#071A36";
+        ctx.fillRect(0, 1424, W, 76);
+        ctx.fillStyle = "#00D4C8";
+        ctx.font = "800 22px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.fillText("MEDAWAKE LLC", 60, 1470);
+        ctx.fillStyle = "#CBD5E1";
+        ctx.font = "600 18px -apple-system, Segoe UI, Arial, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText("www.medawake.com  •  Revenue Cycle Management", W - 60, 1470);
+        ctx.textAlign = "left";
+      }
+
+      function syncCaption() {
+        var d = currentData;
+        var text = [
+          d.title + " — " + d.subtitle,
+          d.tagline,
+          "Key Highlights:\n• " + d.card1Title + ": " + d.card1Desc + "\n• " + d.card2Title + ": " + d.card2Desc + "\n• " + d.card3Title + ": " + d.card3Desc,
+          "Action Checklist:\n• " + d.chk1 + "\n• " + d.chk2 + "\n• " + d.chk3,
+          d.impact,
+          d.hashtags
+        ].filter(Boolean).join("\n\n");
+        $("captionTextarea").value = text;
+      }
+
+      function buildFallback(topic) {
+        return {
+          badge: "2026–2027 RCM UPDATE",
+          title: topic.slice(0, 14).toUpperCase(),
+          subtitle: topic + " — Practice & Billing Guidance",
+          stat1Val: "2026–27", stat1Lbl: "FOCUS WINDOW",
+          stat2Val: "RCM", stat2Lbl: "COMPLIANCE PRIORITY",
+          tagline: "Updated coding, documentation, and prior authorization actions for " + topic + ".",
+          midHeading: "KEY CHANGES FOR PROVIDERS & PLANS",
+          card1Title: "Policy & Scope",
+          card1Desc: "Confirm payer-specific rules and effective dates for " + topic + ".",
+          card2Title: "Coding & Scrubbers",
+          card2Desc: "Align EHR templates, modifiers, and front-end claim validation edits.",
+          card3Title: "Denial Tracking",
+          card3Desc: "Monitor 835 remittances and specific payer denial rationales weekly.",
+          tlHeading: "TIMELINES & MILESTONES",
+          tl1Lbl: "PHASE 1", tl1Val: "Q4 2026", tl1End: "Audit templates & train billing staff",
+          tl2Lbl: "PHASE 2", tl2Val: "2027", tl2End: "Track clean claim yield & denials",
+          chk1: "Review payer policy updates for " + topic,
+          chk2: "Update EHR templates and scrubber rules",
+          chk3: "Track first-pass acceptance weekly",
+          impact: "Proactive workflow updates protect net collections and cut manual rework.",
+          hashtags: "#HealthcareRCM #MedicalBilling #PriorAuthorization #MedawakeLLC"
+        };
+      }
+
+      async function runSearch(optQuery) {
+        var query = (typeof optQuery === "string" ? optQuery : $("searchInput").value).trim();
+        if (!query) { showToast("Type a topic or tap a quick chip."); return; }
+        $("searchInput").value = query;
+        var status = $("searchStatus");
+        status.classList.add("show");
+        status.textContent = "Generating 2026–2027 update for \"" + query + "\"...";
+        $("searchBtn").disabled = true;
+        $("searchBtn").innerHTML = '<span class="spinner"></span> Generating...';
+
+        try {
+          var resp = await fetch("/api/search", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ topic: query })
+          });
+          if (!resp.ok) throw new Error("API returned " + resp.status);
+          var result = await resp.json();
+          if (result && result.data) {
+            setFormData(result.data);
+            status.textContent = "Live AI update loaded for \"" + query + "\".";
+            showToast("AI poster generated!");
+            return;
+          }
+          throw new Error("Empty response");
+        } catch (err) {
+          var q = query.toLowerCase();
+          var matched = null;
+          if (q.indexOf("pharmacy") !== -1 || q.indexOf("0062") !== -1) matched = "pharmacy-pa";
+          else if (q.indexOf("0057") !== -1 || q.indexOf("fhir") !== -1) matched = "fhir-2027";
+          else if (q.indexOf("telehealth") !== -1 || q.indexOf("q3014") !== -1) matched = "telehealth-2027";
+          else if (q.indexOf("g2211") !== -1 || q.indexOf("b1") !== -1) matched = "g2211-2027";
+          else if (q.indexOf("rpm") !== -1 || q.indexOf("rtm") !== -1) matched = "rpm-rtm";
+          else if (q.indexOf("wiser") !== -1) matched = "wiser-pilot";
+
+          if (matched && PRESETS[matched]) {
+            $("presetSelect").value = matched;
+            setFormData(PRESETS[matched]);
+            status.textContent = "Loaded offline preset for \"" + query + "\" (API unavailable).";
+          } else {
+            setFormData(buildFallback(query));
+            status.textContent = "Generated structured offline poster for \"" + query + "\".";
+          }
+          showToast("Used offline fallback.");
+        } finally {
+          $("searchBtn").disabled = false;
+          $("searchBtn").textContent = "Search & Generate Poster (AI)";
+        }
+      }
+
+      Object.keys(FIELD_MAP).forEach(function (k) {
+        var el = $(FIELD_MAP[k]);
+        if (el) el.addEventListener("input", function () { renderPoster(); syncCaption(); });
+      });
+      $("presetSelect").addEventListener("change", function (e) {
+        if (PRESETS[e.target.value]) { setFormData(PRESETS[e.target.value]); showToast("Preset loaded!"); }
+      });
+      $("searchBtn").addEventListener("click", function () { runSearch(); });
+      $("searchInput").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); runSearch(); }
+      });
+      document.querySelectorAll(".chip").forEach(function (btn) {
+        btn.addEventListener("click", function () { runSearch(btn.getAttribute("data-query")); });
+      });
+      $("downloadPngBtn").addEventListener("click", function () {
+        var link = document.createElement("a");
+        link.download = "medawake-rcm-poster-1200x1500.png";
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+        showToast("Downloaded 1200×1500 PNG!");
+      });
+      $("openCaptionBtn").addEventListener("click", function () { syncCaption(); $("captionModal").classList.add("open"); });
+      $("closeCaptionBtn").addEventListener("click", function () { $("captionModal").classList.remove("open"); });
+      $("copyCaptionBtn").addEventListener("click", function () {
+        $("captionTextarea").select();
+        try { document.execCommand("copy"); showToast("Caption copied!"); }
+        catch (err) { showToast("Select and copy manually."); }
+      });
+
+      setFormData(PRESETS["pharmacy-pa"]);
+    })();
+  </script>
+</body>
+</html>
